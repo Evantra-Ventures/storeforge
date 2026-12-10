@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { processPaidOrder } from "@/lib/payments/processPaidOrder";
 
 function safeCompareSignature(expected: string, received: string) {
@@ -48,7 +48,7 @@ async function markOrderFailed({
   transactionId,
   reason,
 }: {
-  supabase: ReturnType<typeof createClient>;
+  supabase: ReturnType<typeof createAdminClient>;
   order: any;
   reference: string;
   transactionId: string | null;
@@ -93,7 +93,7 @@ async function markOrderManualReview({
   reason,
   metadata,
 }: {
-  supabase: ReturnType<typeof createClient>;
+  supabase: ReturnType<typeof createAdminClient>;
   order: any;
   reference: string;
   transactionId: string | null;
@@ -159,7 +159,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = createClient();
+    // Paystack webhooks are machine requests with no user cookie. They are
+    // authenticated by the HMAC signature above, so use the service client.
+    const supabase = createAdminClient();
     const event = JSON.parse(rawBody);
 
     const reference = getEventReference(event);

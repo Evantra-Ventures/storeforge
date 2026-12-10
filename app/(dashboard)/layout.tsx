@@ -28,7 +28,7 @@ export default async function DashboardLayout({
   }
 
   if (profile.role === "customer") {
-    redirect("/customer/profile");
+    redirect("/my-orders");
   }
 
   if (["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
@@ -40,7 +40,7 @@ export default async function DashboardLayout({
   }
 
   if (!["store_owner", "owner"].includes(profile.role || "")) {
-    redirect("/customer/profile");
+    redirect("/my-orders");
   }
 
   return <DashboardShell>{children}</DashboardShell>;

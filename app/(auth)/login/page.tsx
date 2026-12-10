@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 function getSafeRedirect(value: string | null) {
   if (!value) return "";
@@ -14,93 +13,20 @@ function getSafeRedirect(value: string | null) {
 }
 
 function LoginContent() {
-  const supabase = createClient();
   const searchParams = useSearchParams();
 
   const redirectTo = getSafeRedirect(searchParams.get("redirect"));
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const errorCode = searchParams.get("error");
+  const errorMessage = errorCode
+    ? "Evantra sign-in could not be completed. Please try again."
+    : "";
 
-  const handleLogin = async () => {
-    try {
-      setLoading(true);
-      setErrorMessage("");
-
-      const safeEmail = email.trim().toLowerCase();
-
-      if (!safeEmail) {
-        setErrorMessage("Email is required.");
-        return;
-      }
-
-      if (!password.trim()) {
-        setErrorMessage("Password is required.");
-        return;
-      }
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: safeEmail,
-        password,
-      });
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      const userId = data.user?.id;
-
-      if (!userId) {
-        setErrorMessage("Login failed. Please try again.");
-        return;
-      }
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role, tenant_id")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (profileError) {
-        setErrorMessage(profileError.message);
-        return;
-      }
-
-      const role = profile?.role || "customer";
-
-      const isPlatformAdmin = ["admin", "super_admin", "platform_admin"].includes(
-        role
-      );
-
-      const isMerchant = ["owner", "store_owner"].includes(role);
-
-      if (isPlatformAdmin) {
-        window.location.href =
-          redirectTo && redirectTo.startsWith("/admin") ? redirectTo : "/admin";
-        return;
-      }
-
-      if (redirectTo) {
-        window.location.href = redirectTo;
-        return;
-      }
-
-      if (isMerchant) {
-        window.location.href = profile?.tenant_id ? "/dashboard" : "/onboarding";
-        return;
-      }
-
-      window.location.href = "/customer/profile";
-    } catch (error) {
-      console.error(error);
-      setErrorMessage("Login failed. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const handleLogin = () => {
+    setLoading(true);
+    const destination = `/api/auth/evantra/start?returnTo=${encodeURIComponent(redirectTo || "/customer/profile")}`;
+    window.location.assign(destination);
   };
 
   const signupHref = redirectTo
@@ -222,56 +148,12 @@ function LoginContent() {
               )}
 
               <div className="mt-8 space-y-4">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Email address
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    placeholder="you@example.com"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between gap-4">
-                    <label className="block text-sm font-medium">
-                      Password
-                    </label>
-
-                    <a
-                      href="#"
-                      className="text-sm font-medium text-sky-600 hover:underline"
-                    >
-                      Forgot password?
-                    </a>
-                  </div>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    type="password"
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    disabled={loading}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !loading) {
-                        handleLogin();
-                      }
-                    }}
-                  />
-                </div>
-
                 <button
                   onClick={handleLogin}
                   disabled={loading}
                   className="w-full rounded-2xl bg-slate-950 px-6 py-4 font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {loading ? "Logging in..." : "Log in"}
+                  {loading ? "Redirecting..." : "Continue with Evantra"}
                 </button>
               </div>
 
@@ -298,7 +180,16 @@ function LoginContent() {
 
             <p className="mt-6 text-center text-xs text-slate-500">
               Keep your login secure. Store owners and admins should protect
-              customer, order, and payout information carefully.
+              customer, order, and payout information carefully. By signing in
+              you agree to our{" "}
+              <Link href="/terms" className="underline">
+                Terms of Use
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline">
+                Privacy Policy
+              </Link>
+              .
             </p>
           </div>
         </section>

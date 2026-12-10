@@ -3,145 +3,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-
-function normalizeEmail(value: string) {
-  return value.trim().toLowerCase();
-}
 
 function normalizeStoreName(value: string) {
   return value.trim().replace(/\s+/g, " ");
 }
 
 export default function StartSellingPage() {
-  const supabase = createClient();
-
-  const [fullName, setFullName] = useState("");
   const [storeName, setStoreName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
-  const handleMerchantSignup = async () => {
-    try {
-      setLoading(true);
-      setErrorMessage("");
-      setSuccessMessage("");
-
-      const safeFullName = fullName.trim();
-      const safeStoreName = normalizeStoreName(storeName);
-      const safeEmail = normalizeEmail(email);
-
-      if (!safeFullName) {
-        setErrorMessage("Full name is required.");
-        return;
-      }
-
-      if (!safeStoreName) {
-        setErrorMessage("Store name is required.");
-        return;
-      }
-
-      if (!safeEmail) {
-        setErrorMessage("Email is required.");
-        return;
-      }
-
-      if (!safeEmail.includes("@")) {
-        setErrorMessage("Enter a valid email address.");
-        return;
-      }
-
-      if (!password.trim()) {
-        setErrorMessage("Password is required.");
-        return;
-      }
-
-      if (password.length < 6) {
-        setErrorMessage("Password must be at least 6 characters.");
-        return;
-      }
-
-      if (password !== confirmPassword) {
-        setErrorMessage("Passwords do not match.");
-        return;
-      }
-
-      const redirectTo =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/onboarding`
-          : undefined;
-
-      const { data, error } = await supabase.auth.signUp({
-        email: safeEmail,
-        password,
-        options: {
-          emailRedirectTo: redirectTo,
-          data: {
-            full_name: safeFullName,
-            name: safeFullName,
-
-            store_name: safeStoreName,
-
-            role: "store_owner",
-            intended_role: "store_owner",
-            account_type: "merchant",
-            signup_type: "merchant",
-            is_merchant: true,
-            onboarding_required: true,
-          },
-        },
-      });
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      if (!data.user) {
-        setErrorMessage("Merchant account creation failed.");
-        return;
-      }
-
-      /*
-        This is a best-effort profile update.
-        The secure source of truth for onboarding is auth.users.raw_user_meta_data,
-        which the create_merchant_store RPC reads.
-        If RLS blocks this update, onboarding can still work through the RPC.
-      */
-      if (data.session) {
-        const { error: profileError } = await supabase.from("profiles").upsert(
-          {
-            id: data.user.id,
-            full_name: safeFullName,
-            role: "store_owner",
-          },
-          {
-            onConflict: "id",
-          }
-        );
-
-        if (profileError) {
-          console.warn("Profile upsert warning:", profileError.message);
-        }
-
-        window.location.href = "/onboarding";
-        return;
-      }
-
-      setSuccessMessage(
-        "Merchant account created. Please check your email to confirm your account, then sign in to continue onboarding."
-      );
-    } catch (error) {
-      console.error(error);
-      setErrorMessage("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const handleMerchantSignup = () => {
+    const safeStoreName = normalizeStoreName(storeName);
+    if (!safeStoreName) return;
+    setLoading(true);
+    const returnTo = `/onboarding?storeName=${encodeURIComponent(safeStoreName)}`;
+    window.location.assign(`/api/auth/evantra/start?returnTo=${encodeURIComponent(returnTo)}`);
   };
 
   return (
@@ -250,33 +126,7 @@ export default function StartSellingPage() {
                 </p>
               </div>
 
-              {errorMessage && (
-                <div className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
-                  {errorMessage}
-                </div>
-              )}
-
-              {successMessage && (
-                <div className="mt-6 rounded-2xl bg-green-50 p-4 text-sm text-green-700">
-                  {successMessage}
-                </div>
-              )}
-
               <div className="mt-8 space-y-4">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Full name
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    placeholder="Your full name"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
                 <div>
                   <label className="mb-2 block text-sm font-medium">
                     Store name
@@ -291,62 +141,12 @@ export default function StartSellingPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Email address
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    placeholder="you@example.com"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Password
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    type="password"
-                    placeholder="Create a password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Confirm password
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    type="password"
-                    placeholder="Repeat your password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    disabled={loading}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !loading) {
-                        handleMerchantSignup();
-                      }
-                    }}
-                  />
-                </div>
-
                 <button
                   onClick={handleMerchantSignup}
-                  disabled={loading}
+                  disabled={loading || !storeName.trim()}
                   className="w-full rounded-2xl bg-slate-950 px-6 py-4 font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {loading ? "Creating merchant account..." : "Start selling"}
+                  {loading ? "Redirecting to Evantra..." : "Continue with Evantra"}
                 </button>
               </div>
 

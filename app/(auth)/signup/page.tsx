@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 function getSafeRedirect(value: string | null) {
   if (!value) return "/customer/profile";
@@ -14,105 +13,19 @@ function getSafeRedirect(value: string | null) {
 }
 
 function SignupContent() {
-  const supabase = createClient();
   const searchParams = useSearchParams();
 
   const redirectTo = getSafeRedirect(searchParams.get("redirect"));
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const errorMessage = searchParams.get("error")
+    ? "Evantra registration could not be completed. Please try again."
+    : "";
 
-  const handleSignup = async () => {
-    try {
-      setLoading(true);
-      setErrorMessage("");
-      setSuccessMessage("");
-
-      if (!fullName.trim()) {
-        setErrorMessage("Full name is required.");
-        return;
-      }
-
-      if (!email.trim()) {
-        setErrorMessage("Email is required.");
-        return;
-      }
-
-      if (!password.trim()) {
-        setErrorMessage("Password is required.");
-        return;
-      }
-
-      if (password.length < 6) {
-        setErrorMessage("Password must be at least 6 characters.");
-        return;
-      }
-
-      if (password !== confirmPassword) {
-        setErrorMessage("Passwords do not match.");
-        return;
-      }
-
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-            role: "customer",
-          },
-          emailRedirectTo:
-            typeof window !== "undefined"
-              ? `${window.location.origin}${redirectTo}`
-              : undefined,
-        },
-      });
-
-      if (error) {
-        setErrorMessage(error.message);
-        return;
-      }
-
-      if (!data.user) {
-        setErrorMessage("Account creation failed.");
-        return;
-      }
-
-      const { error: profileError } = await supabase.from("profiles").upsert(
-        {
-          id: data.user.id,
-          full_name: fullName.trim(),
-          role: "customer",
-        },
-        {
-          onConflict: "id",
-        }
-      );
-
-      if (profileError) {
-        console.warn("Profile upsert warning:", profileError.message);
-      }
-
-      if (!data.session) {
-        setSuccessMessage(
-          "Account created. Please check your email to confirm your account, then sign in."
-        );
-        return;
-      }
-
-      window.location.href = redirectTo;
-    } catch (error) {
-      console.error(error);
-      setErrorMessage("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const handleSignup = () => {
+    setLoading(true);
+    const destination = `/api/auth/evantra/start?returnTo=${encodeURIComponent(redirectTo)}`;
+    window.location.assign(destination);
   };
 
   const loginHref =
@@ -231,79 +144,13 @@ function SignupContent() {
                 </div>
               )}
 
-              {successMessage && (
-                <div className="mt-6 rounded-2xl bg-green-50 p-4 text-sm text-green-700">
-                  {successMessage}
-                </div>
-              )}
-
               <div className="mt-8 space-y-4">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Full name
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    placeholder="Your full name"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Email address
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    placeholder="you@example.com"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Password
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    type="password"
-                    placeholder="Create a password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Confirm password
-                  </label>
-
-                  <input
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-4 outline-none transition focus:border-slate-950"
-                    type="password"
-                    placeholder="Repeat your password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        handleSignup();
-                      }
-                    }}
-                  />
-                </div>
-
                 <button
                   onClick={handleSignup}
                   disabled={loading}
                   className="w-full rounded-2xl bg-slate-950 px-6 py-4 font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {loading ? "Creating account..." : "Create account"}
+                  {loading ? "Redirecting..." : "Create account with Evantra"}
                 </button>
               </div>
 
@@ -330,7 +177,16 @@ function SignupContent() {
 
             <p className="mt-6 text-center text-xs text-slate-500">
               Customer accounts are used for orders, wishlist, notifications,
-              and rewards across StoreForge stores.
+              and rewards across StoreForge stores. By creating an account you
+              agree to our{" "}
+              <Link href="/terms" className="underline">
+                Terms of Use
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline">
+                Privacy Policy
+              </Link>
+              .
             </p>
           </div>
         </section>

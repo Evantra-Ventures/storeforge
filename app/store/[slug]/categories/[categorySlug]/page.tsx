@@ -366,12 +366,12 @@ export default async function StoreCategoryPage({
       )}
 
       {settings.show_categories && settings.category_style !== "hidden" && (
-        <section className="mx-auto max-w-7xl px-6 pb-8">
+        <section className="mx-auto max-w-7xl px-3 pb-8 sm:px-6">
           <div
             className={
               settings.category_style === "cards"
-                ? "grid grid-cols-2 gap-3 md:grid-cols-4"
-                : "flex gap-3 overflow-x-auto pb-2"
+                ? "grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4"
+                : "sf-chip-row"
             }
           >
             <CategoryChip href={`/store/${tenant.slug}`} settings={settings}>
@@ -455,11 +455,11 @@ export default async function StoreCategoryPage({
         </section>
       )}
 
-      <section className="mx-auto max-w-7xl px-6 pb-20">
-        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <section className="mx-auto max-w-7xl px-3 pb-16 sm:px-6 md:pb-20">
+        <div className="sf-section-head">
           <div>
             <p
-              className="text-sm font-semibold uppercase tracking-wide"
+              className="sf-eyebrow"
               style={{
                 color: settings.accent_color,
               }}
@@ -467,20 +467,20 @@ export default async function StoreCategoryPage({
               Category catalog
             </p>
 
-            <h2 className="mt-2 text-3xl font-bold tracking-tight">
+            <h2 className="sf-section-title mt-1">
               {searchQuery
                 ? `Search results for "${searchQuery}"`
                 : category.name}
             </h2>
 
-            <p className="mt-2 text-slate-500">
+            <p className="mt-1 text-sm text-slate-500">
               {searchQuery
                 ? `Showing matching products in ${category.name}.`
                 : `Browse products in ${category.name}.`}
             </p>
           </div>
 
-          <span className="rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm">
+          <span className="sf-count-pill">
             {products?.length || 0} product(s)
           </span>
         </div>
@@ -498,7 +498,7 @@ export default async function StoreCategoryPage({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="sf-grid">
             {products.map((product: any) => (
               <ProductCard
                 key={product.id}
@@ -696,74 +696,51 @@ function ProductCard({
 
   const lowestPrice = getLowestPrice(product);
 
-  const cardClass =
-    settings.product_card_style === "minimal"
-      ? "overflow-hidden border-b border-slate-200 bg-white transition hover:bg-slate-50"
-      : settings.product_card_style === "bordered"
-      ? "group overflow-hidden rounded-3xl border-2 border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
-      : settings.product_card_style === "image_focus"
-      ? "group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
-      : "group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl";
-
   return (
-    <div className={cardClass}>
+    <article className="sf-card">
       <a
         href={`/store/${tenantSlug}/products/${product.id}`}
-        className="block aspect-square overflow-hidden bg-slate-100"
+        className="sf-card-media"
       >
         {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          />
+          <img src={product.image_url} alt={product.name} loading="lazy" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-slate-400">
-            No Image
-          </div>
+          <span className="sf-card-media-placeholder">No image</span>
+        )}
+
+        {activeVariants.length > 0 && (
+          <span
+            className="sf-card-badge"
+            style={{ backgroundColor: settings.accent_color }}
+          >
+            {activeVariants.length} option(s)
+          </span>
         )}
       </a>
 
-      <div className="p-5">
-        <div className="mb-3 flex flex-wrap gap-2">
+      <div className="sf-card-body">
+        <h4 className="sf-card-title">
+          <a href={`/store/${tenantSlug}/products/${product.id}`}>
+            {product.name}
+          </a>
+        </h4>
+
+        <p className="sf-card-price">
           {activeVariants.length > 0 && (
-            <span
-              className="rounded-full px-3 py-1 text-xs font-medium text-white"
-              style={{
-                backgroundColor: settings.accent_color,
-              }}
-            >
-              {activeVariants.length} option(s)
-            </span>
+            <span className="sf-card-price-note">From </span>
           )}
-        </div>
-
-        <h4 className="text-lg font-bold text-slate-950">{product.name}</h4>
-
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
-          {product.description || "Explore this product and available options."}
+          {currency} {lowestPrice.toFixed(2)}
         </p>
 
-        <div className="mt-5 flex items-center justify-between gap-4">
-          <p className="text-xl font-bold text-slate-950">
-            {activeVariants.length > 0 ? "From " : ""}
-            {currency} {lowestPrice.toFixed(2)}
-          </p>
-
-          <a
-            href={`/store/${tenantSlug}/products/${product.id}`}
-            className={`${getButtonClass(
-              settings.button_style
-            )} px-4 py-2 text-sm font-medium text-white`}
-            style={{
-              backgroundColor: settings.primary_color,
-            }}
-          >
-            View
-          </a>
-        </div>
+        <a
+          href={`/store/${tenantSlug}/products/${product.id}`}
+          className="sf-card-cta"
+          style={{ backgroundColor: settings.primary_color }}
+        >
+          View
+        </a>
       </div>
-    </div>
+    </article>
   );
 }
 

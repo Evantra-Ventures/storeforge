@@ -1025,7 +1025,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               No related products found.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sf-grid">
               {relatedProducts.map((item: any) => {
                 const relatedCategory = Array.isArray(item.category)
                   ? item.category[0]
@@ -1034,59 +1034,50 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 const lowestPrice = getRelatedLowestPrice(item);
 
                 return (
-                  <a
-                    key={item.id}
-                    href={`/store/${tenant.slug}/products/${item.id}`}
-                    className={getRelatedProductCardClass(
-                      settings.product_card_style
-                    )}
-                  >
-                    <div className="aspect-square overflow-hidden bg-slate-100">
+                  <article key={item.id} className="sf-card">
+                    <a
+                      href={`/store/${tenant.slug}/products/${item.id}`}
+                      className="sf-card-media"
+                    >
                       {item.image_url ? (
                         <img
                           src={item.image_url}
                           alt={item.name}
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-400">
-                          No Image
-                        </div>
+                        <span className="sf-card-media-placeholder">
+                          No image
+                        </span>
                       )}
-                    </div>
+                    </a>
 
-                    <div className="p-5">
+                    <div className="sf-card-body">
                       {relatedCategory && (
-                        <span className="mb-3 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                        <span className="sf-card-category">
                           {relatedCategory.name}
                         </span>
                       )}
 
-                      <h3 className="text-lg font-bold text-slate-950">
-                        {item.name}
+                      <h3 className="sf-card-title">
+                        <a href={`/store/${tenant.slug}/products/${item.id}`}>
+                          {item.name}
+                        </a>
                       </h3>
 
-                      <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
-                        {item.description ||
-                          "Explore this product and available options."}
+                      <p className="sf-card-price">
+                        {formatMoney(currency, lowestPrice)}
                       </p>
 
-                      <div className="mt-5 flex items-center justify-between">
-                        <p className="text-xl font-bold text-slate-950">
-                          {formatMoney(currency, lowestPrice)}
-                        </p>
-
-                        <span
-                          className="text-sm font-medium"
-                          style={{
-                            color: settings.accent_color,
-                          }}
-                        >
-                          View
-                        </span>
-                      </div>
+                      <a
+                        href={`/store/${tenant.slug}/products/${item.id}`}
+                        className="sf-card-cta"
+                        style={{ backgroundColor: settings.primary_color }}
+                      >
+                        View
+                      </a>
                     </div>
-                  </a>
+                  </article>
                 );
               })}
             </div>
@@ -1445,18 +1436,3 @@ function getButtonClass(buttonStyle: string) {
   return "rounded-2xl";
 }
 
-function getRelatedProductCardClass(productCardStyle: string) {
-  if (productCardStyle === "minimal") {
-    return "group overflow-hidden border-b border-slate-200 bg-white transition hover:bg-slate-50";
-  }
-
-  if (productCardStyle === "bordered") {
-    return "group overflow-hidden rounded-3xl border-2 border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl";
-  }
-
-  if (productCardStyle === "image_focus") {
-    return "group overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl";
-  }
-
-  return "group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl";
-}

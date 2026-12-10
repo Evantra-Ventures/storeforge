@@ -40,6 +40,14 @@ export default function DashboardShell({
               >
                 Store Settings
               </Link>
+              <form action="/api/auth/evantra/logout" method="post">
+                <button
+                  type="submit"
+                  className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  Sign out
+                </button>
+              </form>
             </div>
           </div>
 

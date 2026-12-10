@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function OnboardingPage() {
@@ -14,6 +14,11 @@ export default function OnboardingPage() {
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    const requestedStoreName = new URLSearchParams(window.location.search).get("storeName");
+    if (requestedStoreName) setStoreName(requestedStoreName);
+  }, []);
 
   const generateSlug = (value: string) => {
     return value

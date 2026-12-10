@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import SiteFooter from "@/components/layout/SiteFooter";
 
 const DEMO_STORE_PATH = "/store/tech-world";
 const HERO_VIDEO_SRC = "/videos/storeforge_homepage_hero_promo.mp4";
@@ -539,6 +540,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <SiteFooter />
     </main>
   );
 }

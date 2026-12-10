@@ -71,7 +71,8 @@ payments
 Frontend: Next.js (App Router)
 Backend: Supabase
 Database: PostgreSQL
-Auth: Supabase Auth
+Identity provider: Evantra Identity (OAuth 2.0 Authorization Code + PKCE)
+Data authorization: Supabase RLS with short-lived server-signed user JWTs
 CLI: Supabase CLI
 Deployment: Vercel (planned)
 🚀 Setup Instructions
@@ -93,14 +94,57 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 5. Environment Variables
 
-Create .env.local:
+Copy `.env.example` to `.env.local` and fill in the Supabase and Evantra values.
+Generate a unique `EVANTRA_SESSION_SECRET` for each environment. Keep the
+Evantra client secret and session secret server-side; do not prefix them with
+`NEXT_PUBLIC_`.
 
-NEXT_PUBLIC_SUPABASE_URL=your-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+Register StoreForge as a confidential web client with Evantra Identity. Enable
+Authorization Code with PKCE (`S256`) and the `openid profile email` scopes.
+Register these exact callback URLs:
 
-Optional server-only keys if using advanced Supabase features:
+```text
+http://localhost:3000/api/auth/evantra/callback
+https://YOUR_PRODUCTION_HOST/api/auth/evantra/callback
+```
 
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+The production `NEXT_PUBLIC_SITE_URL` must use HTTPS. The callback exchanges
+the authorization code server-side, links the verified Evantra subject to a
+StoreForge profile, and stores the access token in an encrypted, HTTP-only
+cookie. StoreForge mints short-lived Supabase user JWTs from that session so
+existing `auth.uid()` RLS checks use the linked StoreForge profile ID.
+
+The StoreForge data API uses the `storeforge` Postgres schema. Apply the schema
+migration with `supabase db push`, then add `storeforge` to the production
+Supabase project's exposed API schemas. Set `SUPABASE_JWT_SECRET` to the
+project's HS256 JWT signing secret and keep both server-only Supabase secrets
+out of browser bundles. Preserve and review existing RLS policies when moving
+the tables; schema exposure alone is not authorization.
+
+Local environment variables:
+
+See `.env.example` for the required variable names. The example file contains
+placeholders only; `.env*` is git-ignored, so real credentials never enter the
+repository.
+
+🏛️ Legal, Support & Trust Pages
+
+Public pages reachable from the site footer on every page
+(`components/layout/SiteFooter.tsx`):
+
+| Route | Purpose |
+| --- | --- |
+| `/faq` | Frequently asked questions for customers and merchants |
+| `/feedback` | Customer feedback form (posts to `/api/feedback`) |
+| `/terms` | Terms of Use |
+| `/privacy` | Privacy Policy |
+| `/delivery-and-refunds` | Delivery timelines, returns, and refunds |
+
+Shared values (support emails, business address, delivery windows, policy
+versions) live in `lib/legal/company.ts`. Update `termsVersion` /
+`policyVersion` when the wording changes. Feedback submissions are emailed to
+`supportEmail` through Resend using the same `RESEND_*` variables as the other
+email routes.
 6. Run Development Server
 npm run dev
 

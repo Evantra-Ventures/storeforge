@@ -14,6 +14,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 1,
     },
+    ...["/faq", "/terms", "/privacy", "/delivery-and-refunds", "/feedback"].map(
+      (path) => ({
+        url: `${baseUrl}${path}`,
+        lastModified: new Date(),
+        changeFrequency: "monthly" as const,
+        priority: 0.5,
+      })
+    ),
   ];
 
   const { data: tenants } = await supabase

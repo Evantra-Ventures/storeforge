@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, type StoreforgeAdminClient } from "@/lib/supabase/admin";
 
 type ProcessPaidOrderResult = {
   processed: boolean;
@@ -31,7 +31,7 @@ async function getPlatformFeeFallback({
   tenantId,
   grossAmount,
 }: {
-  supabase: ReturnType<typeof createClient>;
+  supabase: StoreforgeAdminClient;
   tenantId: string;
   grossAmount: number;
 }) {
@@ -76,7 +76,9 @@ export async function processPaidOrder({
   paystackTransactionId?: string | null;
   paystackMetadata?: Record<string, any>;
 }): Promise<ProcessPaidOrderResult> {
-  const supabase = createClient();
+  // Called from signature-verified webhooks and payment callbacks; the
+  // order lookup itself must not be constrained by the caller's cookie.
+  const supabase = createAdminClient();
 
   if (!order) {
     return {

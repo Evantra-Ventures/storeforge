@@ -793,8 +793,8 @@ function FeaturedPreview({
   currency: string;
 }) {
   return (
-    <div className="rounded-[2rem] border border-white/10 bg-white/10 p-3 shadow-2xl backdrop-blur sm:p-4">
-      <div className="rounded-[1.5rem] bg-white p-4 text-slate-950 sm:p-5">
+    <div className="rounded-[1.25rem] border border-white/10 bg-white/10 p-2 shadow-2xl backdrop-blur sm:rounded-[2rem] sm:p-4">
+      <div className="rounded-[1rem] bg-white p-3 text-slate-950 sm:rounded-[1.5rem] sm:p-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
             <p className="text-sm text-slate-500">Featured products</p>
@@ -818,7 +818,7 @@ function FeaturedPreview({
             "Explore featured products from this store."}
         </p>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-4">
           {featuredProducts.length > 0 ? (
             featuredProducts.map((product: any) => {
               const lowestPrice = getLowestPrice(product);
@@ -827,13 +827,14 @@ function FeaturedPreview({
                 <a
                   key={product.id}
                   href={`/store/${tenant.slug}/products/${product.id}`}
-                  className="rounded-2xl border border-slate-100 bg-slate-50 p-3 transition hover:-translate-y-1 hover:shadow-md"
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-2 transition hover:-translate-y-1 hover:shadow-md sm:rounded-2xl sm:p-3"
                 >
-                  <div className="aspect-square overflow-hidden rounded-xl bg-slate-100">
+                  <div className="aspect-square overflow-hidden rounded-lg bg-slate-100 sm:rounded-xl">
                     {product.image_url ? (
                       <img
                         src={product.image_url}
                         alt={product.name}
+                        loading="lazy"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -843,11 +844,11 @@ function FeaturedPreview({
                     )}
                   </div>
 
-                  <p className="mt-3 truncate text-sm font-semibold">
+                  <p className="mt-2 truncate text-xs font-semibold sm:mt-3 sm:text-sm">
                     {product.name}
                   </p>
 
-                  <p className="mt-1 text-sm font-bold">
+                  <p className="mt-0.5 text-xs font-bold sm:mt-1 sm:text-sm">
                     {currency} {lowestPrice.toFixed(2)}
                   </p>
                 </a>

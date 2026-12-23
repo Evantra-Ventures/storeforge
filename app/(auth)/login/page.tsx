@@ -25,7 +25,9 @@ function LoginContent() {
 
   const handleLogin = () => {
     setLoading(true);
-    const destination = `/api/auth/evantra/start?returnTo=${encodeURIComponent(redirectTo || "/customer/profile")}`;
+    const destination = redirectTo
+      ? `/api/auth/evantra/start?returnTo=${encodeURIComponent(redirectTo)}`
+      : "/api/auth/evantra/start";
     window.location.assign(destination);
   };
 

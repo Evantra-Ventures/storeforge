@@ -49,13 +49,14 @@ export async function GET(request: NextRequest) {
       getCookieOptions(600),
     );
 
-    if (pendingDestination) {
-      response.cookies.set(
-        EVANTRA_RETURN_TO_COOKIE,
-        pendingDestination,
-        getCookieOptions(600),
-      );
-    }
+    response.cookies.set(
+      EVANTRA_RETURN_TO_COOKIE,
+      pendingDestination || "",
+      {
+        ...getCookieOptions(pendingDestination ? 600 : 0),
+        maxAge: pendingDestination ? 600 : 0,
+      },
+    );
 
     return response;
   } catch (error) {

@@ -18,6 +18,19 @@ export type EvantraProfile = {
 };
 
 /**
+ * What `/oauth/userinfo` and `/oauth/introspect` actually expose today.
+ *
+ * Evantra's userinfo returns only `sub`, `first_name` and `last_name` (the
+ * OIDC `email`/`email_verified` claims are not emitted), and introspection
+ * returns `accountId` without any email. StoreForge must work with that
+ * reality instead of rejecting every sign-in for a missing email claim.
+ */
+export type EvantraAccountInfo = {
+  accountId?: string;
+  email?: string;
+};
+
+/**
  * Parses the (unsigned) payload of a JWT. The identity server is the one that
  * signed it and the token was just received over a server-to-server TLS call,
  * so this is only used to filter access_token contents, never as proof of
@@ -43,19 +56,67 @@ function claimString(value: unknown) {
 }
 
 /**
+ * Reads a string claim from any of the keys the identity provider uses for
+ * the same field (`first_name` vs `given_name`, `contact_email` vs `email`).
+ */
+function firstString(claims: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = claimString(claims[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * Extracts the account id from an introspection response so the callback can
+ * map the token to a stable StoreForge subject even when userinfo omits it.
+ */
+export async function introspectEvantraToken(
+  accessToken: string,
+): Promise<EvantraAccountInfo | null> {
+  const config = getEvantraConfig();
+  try {
+    const response = await fetch(`${config.identityApiUrl}/oauth/introspect`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: new URLSearchParams({
+        token: accessToken,
+        client_id: config.clientId,
+        ...(config.clientSecret ? { client_secret: config.clientSecret } : {}),
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as Record<string, unknown>;
+    if (body.active === false) return null;
+    const accountId = firstString(body, ["accountId", "account_id", "evantra_id", "sub"]);
+    return { accountId: accountId ?? undefined };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Pulls profile fields out of token claims. Only shape and presence are
  * normalized here; `email_verified` is kept exactly as the provider stated it.
  */
 function profileFromClaims(
   claims: Record<string, unknown>,
 ): EvantraProfile | null {
-  const sub = claimString(claims.sub) || claimString(claims.evantra_id);
+  const sub = firstString(claims, ["sub", "evantra_id", "accountId", "account_id", "id"]);
   if (!sub) return null;
 
-  const email =
-    claimString(claims.email) ||
-    claimString(claims.preferred_username) ||
-    claimString(claims.email_address);
+  const email = firstString(claims, [
+    "email",
+    "contact_email",
+    "contactEmail",
+    "preferred_username",
+    "email_address",
+  ]);
 
   const emailVerified =
     claims.email_verified === true
@@ -66,14 +127,20 @@ function profileFromClaims(
           ? undefined
           : false;
 
+  const givenName = firstString(claims, ["given_name", "firstName", "first_name"]);
+  const familyName = firstString(claims, ["family_name", "lastName", "last_name"]);
+
   return {
     sub,
-    evantra_id: claimString(claims.evantra_id) || sub,
+    evantra_id: firstString(claims, ["evantra_id", "evantraId"]) || sub,
     email: email ?? undefined,
     email_verified: emailVerified,
-    name: claimString(claims.name) || undefined,
-    given_name: claimString(claims.given_name) || undefined,
-    family_name: claimString(claims.family_name) || undefined,
+    name:
+      firstString(claims, ["name", "full_name", "fullName"]) ||
+      [givenName, familyName].filter(Boolean).join(" ") ||
+      undefined,
+    given_name: givenName ?? undefined,
+    family_name: familyName ?? undefined,
   };
 }
 
@@ -119,10 +186,16 @@ async function requestUserInfo(
       (body.userinfo && typeof body.userinfo === "object" && body.userinfo) ||
       null;
 
-    return (
-      profileFromClaims(body) ||
-      (nested ? profileFromClaims(nested as Record<string, unknown>) : null)
-    );
+    // `sub` may sit on the envelope (e.g. `{ data: { email } }`).
+    const profile = profileFromClaims(body);
+    if (profile) return profile;
+    if (!nested) return null;
+    const nestedProfile = profileFromClaims(nested as Record<string, unknown>);
+    const envelopeSub = firstString(body, ["sub", "accountId", "account_id"]);
+    if (nestedProfile && envelopeSub && !nestedProfile.sub) {
+      return { ...nestedProfile, sub: envelopeSub, evantra_id: nestedProfile.evantra_id || envelopeSub };
+    }
+    return nestedProfile;
   } catch {
     return null;
   }

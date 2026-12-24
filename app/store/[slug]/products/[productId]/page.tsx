@@ -83,6 +83,12 @@ function isStorePublic(status: string) {
   return status === "active" || status === "published";
 }
 
+// Slugs are stored lowercase; normalize whatever the visitor typed
+// so URLs like `/store/Tech-World` still resolve.
+function normalizeSlug(value: string | undefined) {
+  return (value || "").trim().toLowerCase();
+}
+
 function formatMoney(currency: string, amount: number) {
   return `${currency} ${Number(amount || 0).toFixed(2)}`;
 }
@@ -110,7 +116,7 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const { data: tenant } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (!tenant) return { title: "Product Not Found" };
@@ -162,7 +168,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const { data: tenant } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (!tenant) notFound();
@@ -427,7 +433,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     const { data: tenantData } = await supabase
       .from("tenants")
       .select("id,slug,status")
-      .eq("slug", params.slug)
+      .eq("slug", normalizeSlug(params.slug))
       .single();
 
     if (!tenantData) {

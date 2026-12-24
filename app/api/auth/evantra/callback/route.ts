@@ -7,7 +7,11 @@ import {
   getCookieOptions,
   getEvantraConfig,
 } from "@/lib/evantra/config";
-import { encryptSession, fetchEvantraProfile } from "@/lib/evantra/session";
+import {
+  encryptSession,
+  fetchEvantraProfile,
+  introspectEvantraToken,
+} from "@/lib/evantra/session";
 import { syncEvantraProfile } from "@/lib/evantra/profile";
 import {
   sanitizeReturnTo,
@@ -106,6 +110,9 @@ export async function GET(request: NextRequest) {
   };
 
   const error = request.nextUrl.searchParams.get("error");
+  // `access_denied` is the user choosing "Deny access" on the consent screen,
+  // not a broken sign-in. Tell them plainly so they can retry.
+  if (error === "access_denied") return fail("identity_access_denied");
   if (error) return fail("identity_sign_in_failed");
 
   const code = request.nextUrl.searchParams.get("code");
@@ -151,14 +158,29 @@ export async function GET(request: NextRequest) {
 
     callbackStage = "profile_fetch";
     const profile = await fetchEvantraProfile(tokens.access_token);
-    if (!profile?.email || profile.email_verified !== true)
+
+    // Evantra's userinfo currently omits the contact email and the
+    // `email_verified` flag, so a missing email must not fail the sign-in.
+    // Introspection is a secondary source of the account id (and confirms the
+    // token is active); it is never required for a usable userinfo `sub`.
+    if (profile && !profile.sub) {
+      const introspected = await introspectEvantraToken(tokens.access_token);
+      if (introspected?.accountId) profile.sub = introspected.accountId;
+    }
+    if (!profile?.sub) throw new Error("Evantra did not return a verified profile.");
+    // If Evantra explicitly says the email is not verified, refuse the
+    // sign-in. A missing email claim is different: the provider simply does
+    // not always emit it, and the profile sync handles that case.
+    if (profile.email && profile.email_verified === false) {
       throw new Error("Evantra did not return a verified profile.");
+    }
 
     callbackStage = "profile_sync";
     const syncedProfile = await syncEvantraProfile(profile);
     const displayName =
       profile.name ||
       [profile.given_name, profile.family_name].filter(Boolean).join(" ") ||
+      syncedProfile.full_name ||
       null;
 
     const maxAge = Math.min(Math.max(tokens.expires_in || 3600, 60), 86400);
@@ -166,7 +188,7 @@ export async function GET(request: NextRequest) {
       accessToken: tokens.access_token,
       expiresAt: Date.now() + maxAge * 1000,
       profileId: syncedProfile.id,
-      email: profile.email.trim().toLowerCase(),
+      email: syncedProfile.email,
       emailVerified: true,
       name: displayName,
       evantraId: profile.evantra_id || profile.sub,

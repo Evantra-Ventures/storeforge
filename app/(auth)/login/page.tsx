@@ -24,6 +24,8 @@ function LoginContent() {
       ? "Sign-in succeeded, but StoreForge account setup is unavailable. The administrator must configure the Supabase server key."
       : errorCode === "identity_state_invalid"
         ? "This sign-in attempt expired or its browser cookies were not returned. Please start sign-in again in this tab."
+      : errorCode === "identity_access_denied"
+        ? "You denied StoreForge access on the Evantra consent screen. Start sign-in again and choose Grant access to continue."
       : errorCode
         ? "Evantra sign-in could not be completed. Please try again."
         : "";

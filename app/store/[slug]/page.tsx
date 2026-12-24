@@ -86,13 +86,19 @@ function getSafeSearchQuery(value?: string) {
   return (value || "").replace(/[,%]/g, " ").trim();
 }
 
+// Slugs are stored lowercase; normalize whatever the visitor typed so
+// `/store/Tech-World` resolves to the same store as `/store/tech-world`.
+function normalizeSlug(value: string | undefined) {
+  return (value || "").trim().toLowerCase();
+}
+
 export async function generateMetadata({ params }: StorePageProps) {
   const supabase = createClient();
 
   const { data: tenant } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (!tenant) return { title: "Store Not Found" };
@@ -139,7 +145,7 @@ export default async function StorePage({
   const { data: tenant, error } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (error || !tenant) notFound();

@@ -18,7 +18,7 @@ export async function getTenantBySlug(slug: string): Promise<Tenant> {
   const { data, error } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", slug)
+    .eq("slug", slug.trim().toLowerCase())
     .single();
 
   if (error) {

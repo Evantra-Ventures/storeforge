@@ -198,6 +198,12 @@ function isStorePublic(status: string) {
   return status === "active" || status === "published";
 }
 
+// Slugs are stored lowercase; normalize whatever the visitor typed
+// so URLs like `/store/Tech-World` still resolve.
+function normalizeSlug(value: string | undefined) {
+  return (value || "").trim().toLowerCase();
+}
+
 function normalizeCurrency(value?: string | null) {
   const normalized = (value || "GHS").trim().toUpperCase();
 
@@ -400,7 +406,7 @@ export default function StoreCheckoutPage() {
           platform_commission_percentage,
           payment_fee_bearer
         `)
-        .eq("slug", slug)
+        .eq("slug", normalizeSlug(slug))
         .single();
 
       if (tenantError || !tenantData) {

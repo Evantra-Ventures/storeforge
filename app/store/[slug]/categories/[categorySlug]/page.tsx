@@ -90,13 +90,19 @@ function getSafeSearchQuery(value?: string) {
   return (value || "").replace(/[,%]/g, " ").trim();
 }
 
+// Slugs are stored lowercase; normalize whatever the visitor typed
+// so URLs like `/store/Tech-World` still resolve.
+function normalizeSlug(value: string | undefined) {
+  return (value || "").trim().toLowerCase();
+}
+
 export async function generateMetadata({ params }: Props) {
   const supabase = createClient();
 
   const { data: tenant } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (!tenant) {
@@ -122,7 +128,7 @@ export async function generateMetadata({ params }: Props) {
     .from("categories")
     .select("*")
     .eq("tenant_id", tenant.id)
-    .eq("slug", params.categorySlug)
+    .eq("slug", normalizeSlug(params.categorySlug))
     .single();
 
   if (!category) {
@@ -158,7 +164,7 @@ export default async function StoreCategoryPage({
   const { data: tenant } = await supabase
     .from("tenants")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", normalizeSlug(params.slug))
     .single();
 
   if (!tenant) {
@@ -213,7 +219,7 @@ export default async function StoreCategoryPage({
     .from("categories")
     .select("*")
     .eq("tenant_id", tenant.id)
-    .eq("slug", params.categorySlug)
+    .eq("slug", normalizeSlug(params.categorySlug))
     .single();
 
   if (!category) {

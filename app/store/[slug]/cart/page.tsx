@@ -121,6 +121,12 @@ function isStorePublic(status: string) {
   return status === "active" || status === "published";
 }
 
+// Slugs are stored lowercase; normalize whatever the visitor typed
+// so URLs like `/store/Tech-World` still resolve.
+function normalizeSlug(value: string | undefined) {
+  return (value || "").trim().toLowerCase();
+}
+
 export default function CartPage() {
   const supabase = createClient();
   const params = useParams();
@@ -180,7 +186,7 @@ export default function CartPage() {
       const { data: tenantData, error: tenantError } = await supabase
         .from("tenants")
         .select("*")
-        .eq("slug", slug)
+        .eq("slug", normalizeSlug(slug))
         .single();
 
       if (tenantError || !tenantData) {

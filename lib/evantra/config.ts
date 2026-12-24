@@ -91,7 +91,7 @@ export function getEvantraConfig() {
     clientSecret: clientSecret || null,
     identityApiUrl,
     siteUrl: siteUrl.origin,
-    redirectUri: new URL("/api/auth/evantra/callback", siteUrl).toString(),
+    redirectUri: new URL("/oauth/callback", siteUrl).toString(),
     sessionSecret,
     scopes: "openid profile email",
   };

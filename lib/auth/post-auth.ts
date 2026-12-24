@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import type { SyncedStoreForgeProfile } from "@/lib/evantra/profile";
 
 /**
  * Destination after a successful Evantra sign-in.
@@ -45,21 +46,33 @@ export type PostAuthDestination = {
 export async function resolvePostAuthDestination({
   requestedReturnTo,
   storeSlug,
+  syncedProfile,
 }: {
   requestedReturnTo?: string | null;
   storeSlug?: string | null;
+  syncedProfile?: SyncedStoreForgeProfile;
 } = {}): Promise<PostAuthDestination> {
   const safeReturn = sanitizeReturnTo(requestedReturnTo);
+  const onboardingReturn =
+    safeReturn === "/onboarding" || safeReturn?.startsWith("/onboarding?")
+      ? safeReturn
+      : null;
   const usableReturn = safeReturn && !isAuthRoute(safeReturn) ? safeReturn : null;
-  const profile = await getCurrentProfile();
+  // The callback chooses a destination before its new session cookie reaches
+  // the browser, so use the profile it just synced when available.
+  const profile = syncedProfile ?? (await getCurrentProfile());
 
   if (!profile) {
     // No profile row yet: ask for a store name to finish onboarding.
-    return { path: usableReturn || "/onboarding", role: "onboarding" };
+    return { path: onboardingReturn || usableReturn || "/onboarding", role: "onboarding" };
   }
 
   if (["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
     return { path: usableReturn || "/admin", role: "admin" };
+  }
+
+  if (onboardingReturn && !profile.tenant_id) {
+    return { path: onboardingReturn, role: "onboarding" };
   }
 
   if (profile.role === "customer") {

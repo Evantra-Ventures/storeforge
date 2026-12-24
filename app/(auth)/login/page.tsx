@@ -19,9 +19,14 @@ function LoginContent() {
 
   const [loading, setLoading] = useState(false);
   const errorCode = searchParams.get("error");
-  const errorMessage = errorCode
-    ? "Evantra sign-in could not be completed. Please try again."
-    : "";
+  const errorMessage =
+    errorCode === "store_setup_unavailable"
+      ? "Sign-in succeeded, but StoreForge account setup is unavailable. The administrator must configure the Supabase server key."
+      : errorCode === "identity_state_invalid"
+        ? "This sign-in attempt expired or its browser cookies were not returned. Please start sign-in again in this tab."
+      : errorCode
+        ? "Evantra sign-in could not be completed. Please try again."
+        : "";
 
   const handleLogin = () => {
     setLoading(true);

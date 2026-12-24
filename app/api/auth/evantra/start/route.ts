@@ -15,6 +15,17 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const config = getEvantraConfig();
+    // OAuth cookies are host-only. Always begin the flow on the same origin
+    // that is registered as the callback host, otherwise a custom/preview
+    // domain can lose the state and PKCE cookies on the way back.
+    if (request.nextUrl.origin !== config.siteUrl) {
+      const canonicalStartUrl = new URL(
+        `${request.nextUrl.pathname}${request.nextUrl.search}`,
+        config.siteUrl,
+      );
+      return NextResponse.redirect(canonicalStartUrl);
+    }
+
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(48).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");

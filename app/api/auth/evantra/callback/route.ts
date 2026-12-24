@@ -113,9 +113,17 @@ export async function GET(request: NextRequest) {
   const expectedState = request.cookies.get(EVANTRA_STATE_COOKIE)?.value;
   const verifier = request.cookies.get(EVANTRA_VERIFIER_COOKIE)?.value;
   if (!code || !returnedState || returnedState !== expectedState || !verifier) {
+    console.warn("Evantra callback state validation failed", {
+      hasCode: Boolean(code),
+      hasReturnedState: Boolean(returnedState),
+      hasExpectedStateCookie: Boolean(expectedState),
+      stateMatches: Boolean(returnedState && expectedState && returnedState === expectedState),
+      hasVerifierCookie: Boolean(verifier),
+    });
     return fail("identity_state_invalid");
   }
 
+  let callbackStage = "token_exchange";
   try {
     const tokenResponse = await exchangeCode({
       config,
@@ -141,11 +149,13 @@ export async function GET(request: NextRequest) {
       throw new Error("Invalid Evantra token response.");
     }
 
+    callbackStage = "profile_fetch";
     const profile = await fetchEvantraProfile(tokens.access_token);
     if (!profile?.email || profile.email_verified !== true)
       throw new Error("Evantra did not return a verified profile.");
 
-    const profileId = await syncEvantraProfile(profile);
+    callbackStage = "profile_sync";
+    const syncedProfile = await syncEvantraProfile(profile);
     const displayName =
       profile.name ||
       [profile.given_name, profile.family_name].filter(Boolean).join(" ") ||
@@ -155,7 +165,7 @@ export async function GET(request: NextRequest) {
     const sessionCookie = encryptSession({
       accessToken: tokens.access_token,
       expiresAt: Date.now() + maxAge * 1000,
-      profileId,
+      profileId: syncedProfile.id,
       email: profile.email.trim().toLowerCase(),
       emailVerified: true,
       name: displayName,
@@ -164,9 +174,11 @@ export async function GET(request: NextRequest) {
 
     // Decide the landing page from the user's actual role on the server so
     // merchants land in their dashboard and customers land in the storefront.
+    callbackStage = "post_auth_redirect";
     const { path } = await resolvePostAuthDestination({
       requestedReturnTo,
       storeSlug: request.nextUrl.searchParams.get("store"),
+      syncedProfile,
     });
 
     const destination = new URL(path, request.nextUrl.origin);
@@ -184,7 +196,18 @@ export async function GET(request: NextRequest) {
 
     return clearFlowCookies(response);
   } catch (callbackError) {
-    console.error("Evantra callback failed:", callbackError);
-    return fail("identity_sign_in_failed");
+    console.error("Evantra callback failed", {
+      stage: callbackStage,
+      error:
+        callbackError instanceof Error
+          ? callbackError.message
+          : "Unknown callback error",
+    });
+    const reason =
+      callbackError instanceof Error &&
+      callbackError.message === "Supabase server credentials are not configured."
+        ? "store_setup_unavailable"
+        : "identity_sign_in_failed";
+    return fail(reason);
   }
 }

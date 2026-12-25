@@ -1,11 +1,33 @@
 import Image from "next/image";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // The admin console is a role-protected area, unlike the public storefront.
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!profile || !["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
+    redirect("/dashboard");
+  }
+
   return (
     <main className="min-h-screen bg-slate-100 text-slate-950">
       <aside className="fixed inset-y-0 left-0 hidden w-72 border-r border-slate-200 bg-slate-950 text-white lg:block">
@@ -34,6 +56,12 @@ export default function AdminLayout({
             <AdminLink href="/admin/orders" label="Orders" />
             <AdminLink href="/admin/audit-logs" label="Audit logs" />
             <AdminLink href="/admin/suspicious" label="Suspicious activity" />
+            <div className="pt-4">
+              <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Merchant area
+              </p>
+              <AdminLink href="/dashboard" label="Merchant dashboard" />
+            </div>
           </nav>
 
           <div className="border-t border-white/10 px-6 py-5 text-xs text-slate-400">
@@ -56,12 +84,20 @@ export default function AdminLayout({
               />
             </Link>
 
-            <Link
-              href="/"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium"
-            >
-              Home
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard"
+                className="rounded-xl bg-slate-950 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                Merchant dashboard
+              </Link>
+              <Link
+                href="/"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium"
+              >
+                Home
+              </Link>
+            </div>
           </div>
 
           <nav className="mt-4 flex gap-3 overflow-x-auto pb-1 text-sm">

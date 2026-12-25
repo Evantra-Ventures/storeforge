@@ -2,6 +2,9 @@ import DashboardShell from "@/components/dashboard/DashboardShell";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
+const ADMIN_ROLES = ["admin", "super_admin", "platform_admin"];
+const MERCHANT_ROLES = ["store_owner", "owner"];
+
 export default async function DashboardLayout({
   children,
 }: {
@@ -31,17 +34,18 @@ export default async function DashboardLayout({
     redirect("/my-orders");
   }
 
-  if (["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
-    redirect("/admin");
-  }
+  const isAdmin = ADMIN_ROLES.includes(profile.role || "");
+  const isMerchant = MERCHANT_ROLES.includes(profile.role || "");
 
-  if (!profile.tenant_id) {
-    redirect("/onboarding");
-  }
-
-  if (!["store_owner", "owner"].includes(profile.role || "")) {
+  if (!isAdmin && !isMerchant) {
     redirect("/my-orders");
   }
 
-  return <DashboardShell>{children}</DashboardShell>;
+  // Admins may not have a store of their own; they still get the shared
+  // dashboard shell. Merchants without a store finish onboarding first.
+  if (!profile.tenant_id && !isAdmin) {
+    redirect("/onboarding");
+  }
+
+  return <DashboardShell isAdmin={isAdmin}>{children}</DashboardShell>;
 }

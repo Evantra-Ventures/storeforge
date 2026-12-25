@@ -164,12 +164,41 @@ export default async function DashboardOverviewPage({
     redirect("/customer/profile");
   }
 
-  if (["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
-    redirect("/admin");
+  const isAdminRole = ["admin", "super_admin", "platform_admin"].includes(
+    profile.role || "",
+  );
+
+  if (!profile.tenant_id && !isAdminRole) {
+    redirect("/onboarding");
   }
 
   if (!profile.tenant_id) {
-    redirect("/onboarding");
+    // Admin without a store: show the platform-focused empty state instead of
+    // store metrics that cannot exist yet.
+    return (
+      <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+        <h2 className="text-2xl font-bold tracking-tight">Platform admin</h2>
+        <p className="mx-auto mt-3 max-w-md text-slate-500">
+          You are signed in as a platform administrator. Manage stores, payouts,
+          and orders from the admin console, or create a store to use the
+          merchant tools.
+        </p>
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <a
+            href="/admin"
+            className="rounded-2xl bg-slate-950 px-6 py-3 font-semibold text-white hover:bg-slate-800"
+          >
+            Open admin console
+          </a>
+          <a
+            href="/start-selling"
+            className="rounded-2xl border border-slate-300 px-6 py-3 font-semibold hover:bg-white"
+          >
+            Create a store
+          </a>
+        </div>
+      </div>
+    );
   }
 
   const { data: tenant } = await supabase

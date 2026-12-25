@@ -116,10 +116,25 @@ existing `auth.uid()` RLS checks use the linked StoreForge profile ID.
 
 The StoreForge data API uses the `storeforge` Postgres schema. Apply the schema
 migration with `supabase db push`, then add `storeforge` to the production
-Supabase project's exposed API schemas. Set `SUPABASE_JWT_SECRET` to the
-project's HS256 JWT signing secret and keep both server-only Supabase secrets
+Supabase project's exposed API schemas. Keep both server-only Supabase secrets
 out of browser bundles. Preserve and review existing RLS policies when moving
 the tables; schema exposure alone is not authorization.
+
+### Supabase database authorization (`/api/auth/evantra/db-token`)
+
+The browser and server mint short-lived Supabase user JWTs so RLS sees the
+StoreForge profile id. The signing key must be one Supabase accepts:
+
+- **ES256 (recommended, required for new Supabase projects):** run
+  `node scripts/generate-supabase-jwt-key.cjs`, add the printed **public** JWK
+  in Supabase → Project Settings → JWT Keys, and set the **private** JWK as
+  `SUPABASE_JWT_PRIVATE_JWK` (local `.env.local` and Vercel production).
+- **HS256 (legacy projects only):** set `SUPABASE_JWT_SECRET` to the project's
+  actual legacy JWT secret (Project Settings → API → JWT Settings). It must
+  match the project; a random string will make PostgREST reject every token.
+
+If neither is configured, `/api/auth/evantra/db-token` returns **503
+`database_auth_unavailable`** and the server log records which key is missing.
 
 Local environment variables:
 

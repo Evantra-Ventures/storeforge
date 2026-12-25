@@ -3,7 +3,9 @@
   createDecipheriv,
   createHash,
   createHmac,
+  createPrivateKey,
   randomBytes,
+  sign as signCrypto,
 } from "node:crypto";
 import { getEvantraConfig } from "./config";
 
@@ -300,37 +302,68 @@ export function decryptSession(value: string): SessionEnvelope | null {
 }
 
 export function createSupabaseAccessToken(session: SessionEnvelope) {
-  const secret = process.env.SUPABASE_JWT_SECRET;
-  if (!secret)
-    throw new Error(
-      "SUPABASE_JWT_SECRET is required for Evantra database authorization.",
-    );
   const issuedAt = Math.floor(Date.now() / 1000);
   const expiresAt = Math.min(
     issuedAt + 300,
     Math.floor(session.expiresAt / 1000),
   );
   if (expiresAt <= issuedAt) throw new Error("Evantra session has expired.");
+
+  const claims = {
+    aud: "authenticated",
+    role: "authenticated",
+    sub: session.profileId,
+    email: session.email,
+    app_metadata: { provider: "evantra", providers: ["evantra"] },
+    user_metadata: { evantra_id: session.evantraId, name: session.name },
+    iat: issuedAt,
+    exp: expiresAt,
+  };
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+
+  // Preferred: sign with StoreForge's own ES256 key, whose public half is
+  // registered in the Supabase project's JWT signing keys (JWKS). Modern
+  // Supabase projects verify asymmetric keys from JWKS, not a shared secret.
+  const privateJwk = cleanEnv(process.env.SUPABASE_JWT_PRIVATE_JWK);
+  if (privateJwk) {
+    const jwk = JSON.parse(privateJwk) as { kid?: string };
+    const header = Buffer.from(
+      JSON.stringify({
+        alg: "ES256",
+        typ: "JWT",
+        ...(jwk.kid ? { kid: jwk.kid } : {}),
+      }),
+    ).toString("base64url");
+    const signingInput = `${header}.${payload}`;
+    const key = createPrivateKey({ key: jwk, format: "jwk" });
+    const signature = signCrypto("sha256", Buffer.from(signingInput), {
+      key,
+      dsaEncoding: "ieee-p1363",
+    }).toString("base64url");
+    return `${signingInput}.${signature}`;
+  }
+
+  // Fallback: legacy HS256 shared secret for projects that still have it.
+  const secret = cleanEnv(process.env.SUPABASE_JWT_SECRET);
+  if (!secret) {
+    throw new Error(
+      "Set SUPABASE_JWT_PRIVATE_JWK (ES256) or the project's legacy SUPABASE_JWT_SECRET for Evantra database authorization.",
+    );
+  }
   const header = Buffer.from(
     JSON.stringify({ alg: "HS256", typ: "JWT" }),
-  ).toString("base64url");
-  const payload = Buffer.from(
-    JSON.stringify({
-      aud: "authenticated",
-      role: "authenticated",
-      sub: session.profileId,
-      email: session.email,
-      app_metadata: { provider: "evantra", providers: ["evantra"] },
-      user_metadata: { evantra_id: session.evantraId, name: session.name },
-      iat: issuedAt,
-      exp: expiresAt,
-    }),
   ).toString("base64url");
   const unsigned = `${header}.${payload}`;
   const signature = createHmac("sha256", secret)
     .update(unsigned)
     .digest("base64url");
   return `${unsigned}.${signature}`;
+}
+
+/** Trims whitespace and strips accidental surrounding quotes around an env value. */
+function cleanEnv(value: string | undefined) {
+  if (!value) return "";
+  return value.trim().replace(/^(['"])(.*)\1$/s, "$2").trim();
 }
 
 export function getSupabaseTokenLifetime(session: SessionEnvelope) {

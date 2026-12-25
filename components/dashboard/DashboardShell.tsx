@@ -3,12 +3,14 @@ import Sidebar, { MobileDashboardNav } from "@/components/dashboard/Sidebar";
 
 export default function DashboardShell({
   children,
+  isAdmin = false,
 }: {
   children: React.ReactNode;
+  isAdmin?: boolean;
 }) {
   return (
     <main className="min-h-screen bg-slate-100 text-slate-950">
-      <Sidebar />
+      <Sidebar isAdmin={isAdmin} />
 
       <div className="min-h-screen lg:pl-72">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -25,15 +27,15 @@ export default function DashboardShell({
                 Dashboard
               </h1>
             </div>
-
             <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard"
-                className="hidden rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 sm:inline-flex"
-              >
-                Dashboard
-              </Link>
-
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="rounded-xl bg-slate-950 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                  Admin console
+                </Link>
+              )}
               <Link
                 href="/settings"
                 className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
@@ -49,9 +51,10 @@ export default function DashboardShell({
                 </button>
               </form>
             </div>
+            b{" "}
           </div>
 
-          <MobileDashboardNav />
+          <MobileDashboardNav isAdmin={isAdmin} />
         </header>
 
         <section className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">

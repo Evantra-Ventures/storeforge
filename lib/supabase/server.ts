@@ -14,10 +14,21 @@ export const createClient = () => {
 
     const isSupabaseDataRequest = requestUrl.pathname.startsWith("/rest/v1/") || requestUrl.pathname.startsWith("/storage/v1/");
     if (supabaseUrl && requestUrl.origin === new URL(supabaseUrl).origin && isSupabaseDataRequest && session) {
-      const headers = new Headers(input instanceof Request ? input.headers : undefined);
-      new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
-      headers.set("Authorization", `Bearer ${createSupabaseAccessToken(session)}`);
-      return fetch(input, { ...init, headers });
+      let accessToken: string | null = null;
+      try {
+        accessToken = createSupabaseAccessToken(session);
+      } catch (error) {
+        // Do not crash the whole page when the JWT signing key is missing or
+        // misconfigured; fall back to an unauthenticated (anonymous) request
+        // so RLS still protects data and the page renders.
+        console.error("Evantra database token could not be minted on the server:", error instanceof Error ? error.message : error);
+      }
+      if (accessToken) {
+        const headers = new Headers(input instanceof Request ? input.headers : undefined);
+        new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
+        headers.set("Authorization", `Bearer ${accessToken}`);
+        return fetch(input, { ...init, headers });
+      }
     }
     return fetch(input, init);
   };

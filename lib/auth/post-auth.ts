@@ -68,7 +68,9 @@ export async function resolvePostAuthDestination({
   }
 
   if (["admin", "super_admin", "platform_admin"].includes(profile.role || "")) {
-    return { path: usableReturn || "/admin", role: "admin" };
+    // One dashboard: admins get the merchant dashboard too, with a link to
+    // the admin console in the sidebar for cross-navigation.
+    return { path: usableReturn || "/dashboard", role: "admin" };
   }
 
   if (onboardingReturn && !profile.tenant_id) {

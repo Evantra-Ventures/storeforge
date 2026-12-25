@@ -1,5 +1,5 @@
 import DashboardShell from "@/components/dashboard/DashboardShell";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardProfile } from "@/lib/auth/dashboard-profile";
 import { redirect } from "next/navigation";
 
 const ADMIN_ROLES = ["admin", "super_admin", "platform_admin"];
@@ -10,21 +10,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, tenant_id")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = await getDashboardProfile();
 
   if (!profile) {
     redirect("/login");

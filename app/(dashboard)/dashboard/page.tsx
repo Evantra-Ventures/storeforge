@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getDashboardProfile } from "@/lib/auth/dashboard-profile";
 import { redirect } from "next/navigation";
 
 type StorefrontSettings = {
@@ -142,19 +144,7 @@ export default async function DashboardOverviewPage({
     redirect("/dashboard?published=1");
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("tenant_id, role, full_name")
-    .eq("id", user.id)
-    .single();
+  const profile = await getDashboardProfile();
 
   if (!profile) {
     redirect("/login");
@@ -201,10 +191,12 @@ export default async function DashboardOverviewPage({
     );
   }
 
-  const { data: tenant } = await supabase
+  // Tenant reads go through the service-role client: the dashboard shell must
+  // not depend on the per-user Supabase JWT being mintable.
+  const { data: tenant } = await createAdminClient()
     .from("tenants")
     .select("id,name,slug,logo_url,banner_url,currency,status,published_at")
-    .eq("id", profile.tenant_id)
+    .eq("id", profile.tenant_id!)
     .single();
 
   if (!tenant) {

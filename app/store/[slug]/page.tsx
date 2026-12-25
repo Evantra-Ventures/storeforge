@@ -9,6 +9,13 @@ type StorePageProps = {
   searchParams?: { q?: string };
 };
 
+// Storefront data (tenant, products, settings) changes whenever the merchant
+// publishes or edits their store. Serving a cached copy is what made an
+// active store intermittently 404 (a cached miss rendered "not found"), so
+// these pages must always render on the server with fresh data.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 type StorefrontSettings = {
   id: string;
   tenant_id: string;

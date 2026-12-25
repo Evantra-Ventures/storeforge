@@ -258,7 +258,7 @@ export default function AuditLogsPage() {
         <StatCard label="Refund Logs" value={stats.refund} />
       </section>
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         <StatCard label="Info" value={stats.info} tone="normal" />
         <StatCard label="Warnings" value={stats.warning} tone="warning" />
         <StatCard label="Danger/Critical" value={stats.danger} tone="danger" />

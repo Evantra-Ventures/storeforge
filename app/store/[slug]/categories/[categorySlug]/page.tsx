@@ -13,6 +13,11 @@ type Props = {
   };
 };
 
+// Always render fresh: a cached "category not found" is what made active
+// storefronts intermittently 404.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 type StorefrontSettings = {
   id: string;
   tenant_id: string;

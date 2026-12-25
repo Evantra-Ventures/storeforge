@@ -169,26 +169,26 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-[2rem] bg-slate-950 p-8 text-white shadow-sm">
+      <section className="relative overflow-hidden rounded-[1.5rem] bg-slate-950 p-6 text-white shadow-sm sm:rounded-[2rem] sm:p-8">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.38),transparent_34%),radial-gradient(circle_at_top_left,rgba(168,85,247,0.22),transparent_34%)]" />
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-sky-300">
+            <p className="text-xs font-semibold uppercase tracking-wide text-sky-300 sm:text-sm">
               StoreForge platform admin
             </p>
 
-            <h1 className="mt-3 text-4xl font-bold tracking-tight">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:mt-3 sm:text-4xl">
               Admin Overview
             </h1>
 
-            <p className="mt-3 max-w-2xl text-slate-300">
+            <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:mt-3 sm:text-base">
               Monitor stores, payments, payout requests, payment reviews, and
               platform activity across all tenants.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link
               href="/admin/stores"
               className="rounded-2xl bg-white px-5 py-3 font-semibold text-slate-950 hover:bg-slate-200"
@@ -212,7 +212,7 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total stores" value={stats.totalStores} />
         <StatCard label="Active stores" value={stats.activeStores} tone="success" />
         <StatCard label="Paid orders" value={stats.paidOrders} />
@@ -402,9 +402,9 @@ function StatCard({
       : "border-slate-200 bg-white text-slate-950";
 
   return (
-    <div className={`rounded-2xl border p-6 shadow-sm ${toneClass}`}>
-      <p className="text-sm opacity-80">{label}</p>
-      <h2 className="mt-2 text-3xl font-bold">{value}</h2>
+    <div className={`rounded-2xl border p-4 shadow-sm sm:p-6 ${toneClass}`}>
+      <p className="text-xs opacity-80 sm:text-sm">{label}</p>
+      <h2 className="mt-2 text-xl font-bold sm:text-3xl">{value}</h2>
     </div>
   );
 }

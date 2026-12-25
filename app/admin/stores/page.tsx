@@ -425,7 +425,7 @@ export default function AdminStoresPage() {
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-5">
         <StatCard label="All stores" value={totals.all} />
         <StatCard label="Draft" value={totals.draft} />
         <StatCard label="Active" value={totals.active} tone="success" />
@@ -433,7 +433,7 @@ export default function AdminStoresPage() {
         <StatCard label="Suspended" value={totals.suspended} tone="danger" />
       </section>
 
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4">
         <StatCard
           label="Payment Ready"
           value={totals.settlementReady}

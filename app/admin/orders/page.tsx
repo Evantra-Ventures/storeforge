@@ -273,7 +273,7 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total orders" value={stats.totalOrders} />
         <StatCard label="Paid orders" value={stats.paidOrders} tone="success" />
         <StatCard label="Paid revenue" value={money(stats.paidRevenue)} />

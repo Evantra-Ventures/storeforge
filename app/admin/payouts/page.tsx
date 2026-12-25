@@ -680,7 +680,7 @@ export default function AdminPayoutsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4">
         <StatCard
           label="Split Sales"
           value={money(totals.splitTotal)}
@@ -704,7 +704,7 @@ export default function AdminPayoutsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-5">
         <StatCard label="Manual Pending" value={money(totals.manualPending)} />
         <StatCard label="Manual Approved" value={money(totals.manualApproved)} />
         <StatCard label="Manual Paid" value={money(totals.manualPaid)} />

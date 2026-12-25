@@ -4,6 +4,11 @@ import CustomerNotificationBell from "@/components/customer/CustomerNotification
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getGuestCart,
+  setGuestCart,
+} from "@/lib/cart/guest-cart";
+import { mergeGuestCartAction } from "@/app/api/cart/merge-guest/action";
 
 type Tenant = {
   id: string;
@@ -167,6 +172,52 @@ export default function CartPage() {
   const getItemImage = (item: CartItem) =>
     item.variant?.image_url || item.product.image_url;
 
+  /**
+   * Renders the cookie-based guest cart. Product details are fetched by id so
+   * prices/images stay live; stock guards come from the product row too.
+   */
+  const loadGuestCart = async (tenantId: string) => {
+    const guest = await getGuestCart();
+    const guestItems = guest.items.filter((entry) => entry.tenantId === tenantId);
+
+    if (guestItems.length === 0) {
+      setCartId(null);
+      setItems([]);
+      return;
+    }
+
+    const ids = [...new Set(guestItems.map((entry) => entry.productId))];
+    const { data: products, error } = await supabase
+      .from("products")
+      .select("id, name, slug, price, image_url, inventory, status")
+      .in("id", ids)
+      .eq("tenant_id", tenantId)
+      .eq("status", "active");
+
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+
+    const byId = new Map((products || []).map((p: any) => [p.id, p]));
+    const formattedItems: CartItem[] = guestItems
+      .map((entry, index) => {
+        const product = byId.get(entry.productId);
+        if (!product) return null;
+        return {
+          id: `guest-${entry.productId}-${entry.variantId || "base"}-${index}`,
+          quantity: entry.quantity,
+          variant_id: entry.variantId,
+          product,
+          variant: null,
+        } as CartItem;
+      })
+      .filter(Boolean) as CartItem[];
+
+    setCartId(null);
+    setItems(formattedItems);
+  };
+
   const fetchCart = async () => {
     try {
       setLoading(true);
@@ -177,11 +228,6 @@ export default function CartPage() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-
-      if (!user) {
-        router.push(loginRedirectUrl);
-        return;
-      }
 
       const { data: tenantData, error: tenantError } = await supabase
         .from("tenants")
@@ -199,6 +245,22 @@ export default function CartPage() {
 
       setTenant(resolvedTenant);
       setStoreStatus(resolvedStoreStatus);
+
+      // Guests shop with a cookie cart; only checkout requires an account.
+      if (!user) {
+        await loadGuestCart(resolvedTenant.id);
+        return;
+      }
+
+      // Signed in with guest picks: merge them into the account cart via a
+      // server action, which reloads this page with the merged cart.
+      if (user) {
+        const guest = await getGuestCart();
+        if (guest.items.some((entry) => entry.tenantId === resolvedTenant.id)) {
+          await mergeGuestCartAction(cartRedirect);
+          return;
+        }
+      }
 
       const { data: profile } = await supabase
         .from("profiles")
@@ -354,6 +416,30 @@ export default function CartPage() {
         return;
       }
 
+      // Guest items live in the cookie cart, not the database.
+      if (itemId.startsWith("guest-")) {
+        const guest = await getGuestCart();
+        const guestItems = guest.items.filter(
+          (entry) => entry.tenantId === tenant?.id,
+        );
+        const index = items.findIndex((entry) => entry.id === itemId);
+        const target = items[index];
+        const updated = guestItems.map((entry) =>
+          entry.productId === target.product.id &&
+          (entry.variantId || null) === (target.variant_id || null)
+            ? { ...entry, quantity }
+            : entry,
+        );
+        const otherStoreItems = guest.items.filter(
+          (entry) => entry.tenantId !== tenant?.id,
+        );
+        await setGuestCart([...otherStoreItems, ...updated]);
+        setItems((prev) =>
+          prev.map((entry) => (entry.id === itemId ? { ...entry, quantity } : entry)),
+        );
+        return;
+      }
+
       const { error } = await supabase
         .from("cart_items")
         .update({
@@ -382,6 +468,24 @@ export default function CartPage() {
       setUpdatingItemId(itemId);
       setErrorMessage("");
 
+      // Guest items are removed from the cookie cart.
+      if (itemId.startsWith("guest-")) {
+        const guest = await getGuestCart();
+        const target = items.find((entry) => entry.id === itemId);
+        const remaining = guest.items.filter(
+          (entry) =>
+            !(
+              entry.tenantId === tenant?.id &&
+              target &&
+              entry.productId === target.product.id &&
+              (entry.variantId || null) === (target.variant_id || null)
+            ),
+        );
+        await setGuestCart(remaining);
+        setItems((prev) => prev.filter((item) => item.id !== itemId));
+        return;
+      }
+
       const { error } = await supabase
         .from("cart_items")
         .delete()
@@ -409,7 +513,7 @@ export default function CartPage() {
       return;
     }
 
-    if (!cartId || items.length === 0) {
+    if (items.length === 0) {
       setErrorMessage("Your cart is empty.");
       return;
     }
@@ -419,6 +523,15 @@ export default function CartPage() {
         setErrorMessage(`${item.product.name} does not have enough stock.`);
         return;
       }
+    }
+
+    // Sign-in happens here, at the point of payment — browsing and carting
+    // never required an account. After signing in the shopper returns to this
+    // cart page, where the guest cookie cart is merged into their account
+    // cart automatically.
+    if (!cartId) {
+      router.push(`/login?redirect=${encodeURIComponent(cartRedirect)}`);
+      return;
     }
 
     router.push(`/store/${tenant.slug}/checkout`);

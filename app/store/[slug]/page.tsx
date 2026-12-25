@@ -155,7 +155,18 @@ export default async function StorePage({
     .eq("slug", normalizeSlug(params.slug))
     .single();
 
-  if (error || !tenant) notFound();
+  // Only a genuinely absent store is a 404. A transient database failure
+  // (cold start, timeout) must not render the permanent-looking 404 page —
+  // that is what made active stores appear to come and go.
+  if (error && error.code !== "PGRST116") {
+    console.error("Storefront tenant lookup failed:", {
+      slug: params.slug,
+      code: error.code,
+      message: error.message,
+    });
+    return <StoreLookupFailed />;
+  }
+  if (!tenant) notFound();
 
   const storeStatus = getStoreVisibilityStatus(tenant);
 
@@ -538,6 +549,30 @@ export default async function StorePage({
         </section>
       </main>
     </div>
+  );
+}
+
+function StoreLookupFailed() {
+  return (
+    <main className="min-h-screen bg-slate-950 px-6 py-16 text-white">
+      <div className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center">
+        <section className="w-full rounded-[2rem] border border-white/10 bg-white/10 p-8 text-center shadow-2xl backdrop-blur">
+          <h1 className="text-3xl font-bold tracking-tight">
+            Something went wrong
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-slate-300">
+            We could not load this store right now. It is usually back within a
+            few seconds.
+          </p>
+          <a
+            href={`./?r=${Date.now()}`}
+            className="mt-8 inline-block rounded-2xl bg-white px-6 py-3 font-semibold text-slate-950 hover:bg-slate-200"
+          >
+            Try again
+          </a>
+        </section>
+      </div>
+    </main>
   );
 }
 

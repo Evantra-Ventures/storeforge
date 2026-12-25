@@ -33,10 +33,15 @@ export const createClient = () => {
   );
 
   (client.auth as unknown as { getUser: () => Promise<unknown> }).getUser = async () => {
-    const response = await fetch("/api/auth/evantra/session", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return { data: { user: null }, error: null };
-    const body = await response.json();
-    return { data: { user: body.user }, error: null };
+    try {
+      const response = await fetch("/api/auth/evantra/session", { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) return { data: { user: null }, error: null };
+      const body = await response.json();
+      return { data: { user: body.user }, error: null };
+    } catch {
+      // Network hiccup: treat as signed out instead of hanging the caller.
+      return { data: { user: null }, error: null };
+    }
   };
 
   return client;

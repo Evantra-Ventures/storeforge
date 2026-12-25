@@ -1,5 +1,6 @@
 import CustomerNotificationBell from "@/components/customer/CustomerNotificationBell";
 import { createClient } from "@/lib/supabase/server";
+import { addToGuestCart } from "@/lib/cart/guest-cart";
 import { notFound, redirect } from "next/navigation";
 import ReviewForm from "@/components/store/ReviewForm";
 
@@ -76,6 +77,30 @@ const defaultStorefrontSettings: StorefrontSettings = {
   promotional_banner_url: null,
   status: "active",
 };
+
+function StoreLookupFailed() {
+  return (
+    <main className="min-h-screen bg-slate-950 px-6 py-16 text-white">
+      <div className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center">
+        <section className="w-full rounded-[2rem] border border-white/10 bg-white/10 p-8 text-center shadow-2xl backdrop-blur">
+          <h1 className="text-3xl font-bold tracking-tight">
+            Something went wrong
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-slate-300">
+            We could not load this store right now. It is usually back within a
+            few seconds.
+          </p>
+          <a
+            href={`./?r=${Date.now()}`}
+            className="mt-8 inline-block rounded-2xl bg-white px-6 py-3 font-semibold text-slate-950 hover:bg-slate-200"
+          >
+            Try again
+          </a>
+        </section>
+      </div>
+    </main>
+  );
+}
 
 function getStoreVisibilityStatus(tenant: any) {
   if (tenant?.store_status) return tenant.store_status;
@@ -170,12 +195,21 @@ export default async function ProductPage({ params }: ProductPageProps) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: tenant } = await supabase
+  const { data: tenant, error: tenantError } = await supabase
     .from("tenants")
     .select("*")
     .eq("slug", normalizeSlug(params.slug))
     .single();
 
+  // Transient database failures must not render a permanent-looking 404.
+  if (tenantError && tenantError.code !== "PGRST116") {
+    console.error("Storefront product tenant lookup failed:", {
+      slug: params.slug,
+      code: tenantError.code,
+      message: tenantError.message,
+    });
+    return <StoreLookupFailed />;
+  }
   if (!tenant) notFound();
 
   const storeStatus = getStoreVisibilityStatus(tenant);
@@ -421,9 +455,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
     const productRedirect = `/store/${params.slug}/products/${params.productId}`;
     const cartRedirect = `/store/${params.slug}/cart`;
 
-    if (!user) {
-      redirect(`/login?redirect=${encodeURIComponent(productRedirect)}`);
-    }
+    // Guests can shop. Their picks live in a cookie cart and are merged into
+    // their account when they sign in (usually at checkout).
 
     const quantityValue = Number(formData.get("quantity") || 1);
     const variantValue = String(formData.get("variant_id") || "");
@@ -484,6 +517,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
     if (availableInventory <= 0 || quantity > availableInventory) {
       redirect(productRedirect);
+    }
+
+    if (!user) {
+      await addToGuestCart({
+        tenantId: tenantData.id,
+        productId: productData.id,
+        variantId,
+        quantity,
+      });
+      redirect(cartRedirect);
     }
 
     const { data: existingCart } = await supabase
